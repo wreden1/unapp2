@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -82,6 +84,25 @@ fun AppForgeScreen(
     var blueprint by remember { mutableStateOf("") }
     var projects by remember { mutableStateOf(loadForgeProjects(context)) }
     var previewProject by remember { mutableStateOf<ForgeProject?>(null) }
+    var generatedProject by remember { mutableStateOf<GeneratedProjectResult?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        val project = generatedProject
+        if (uri != null && project != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Kunde inte öppna den valda platsen.")
+                output.use { stream ->
+                    project.zipFile.inputStream().use { input -> input.copyTo(stream) }
+                }
+            }.onSuccess {
+                status = "Android-projektet exporterades som ZIP."
+            }.onFailure { error ->
+                status = error.message ?: "Exporten misslyckades."
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Color(0xFF0B1020),
@@ -125,8 +146,10 @@ fun AppForgeScreen(
                         blueprint = ""
                         val request = buildString {
                             appendLine("Du är AppForge AI, en lokal Android-appbyggare.")
-                            appendLine("Skapa en detaljerad, genomförbar Android-appspecifikation utifrån användarens beskrivning.")
-                            appendLine("Svara på svenska. Hitta inte på att APK har byggts. Redovisa skärmar, användarflöden, datamodell, funktioner, behörigheter, filstruktur och byggsteg.")
+                            appendLine("Skapa en konkret Android-appspecifikation som ska omvandlas till ett riktigt Kotlin/Jetpack Compose-projekt.")
+                            appendLine("Svara ENDAST med giltig JSON, utan markdown eller kodstaket. Alla användartexter ska vara på svenska.")
+                            appendLine("""JSON-format: {"appName":"Namn","packageName":"com.example.appnamn","description":"Kort beskrivning","screens":[{"title":"Skärmnamn","description":"Vad skärmen visar","buttons":[{"label":"Knapptext","result":"Vad som visas när knappen trycks"}]}]}.""")
+                            appendLine("Skapa 1 till 4 skärmar och högst 5 knappar per skärm. Använd bara funktioner som kan representeras med Compose-text, knappar och enkel lokal navigation i denna första version. Hitta inte på att APK har byggts.")
                             appendLine("Gör inga nätverksanrop i den skapade appen om inte internet uttryckligen är tillåtet.")
                             appendLine("Appnamn: ${appName.ifBlank { "Namnlös app" }}")
                             appendLine("Appbeskrivning: $description")
@@ -144,7 +167,26 @@ fun AppForgeScreen(
                         scope.launch {
                             try {
                                 blueprint = onGenerate(request) { message -> status = message }
-                                status = if (blueprint.isBlank()) "AI:n gav inget resultat. Försök igen." else "Appspecifikationen är skapad."
+                                if (blueprint.isBlank()) {
+                                    status = "AI:n gav inget resultat. Försök igen."
+                                } else {
+                                    status = "Skapar Android-projektets källkod..."
+                                    val permissions = buildSet {
+                                        if (allowInternet) add("Internet")
+                                        if (allowCamera) add("Kamera")
+                                        if (allowLocation) add("Plats")
+                                        if (allowMicrophone) add("Mikrofon")
+                                        if (allowFiles) add("Filer")
+                                    }
+                                    generatedProject = AppProjectGenerator.generate(
+                                        context = context,
+                                        requestedName = appName,
+                                        userDescription = description,
+                                        aiResponse = blueprint,
+                                        allowedPermissions = permissions
+                                    )
+                                    status = "Riktigt Android-projekt skapat: ${generatedProject?.fileCount ?: 0} filer."
+                                }
                             } catch (error: Throwable) {
                                 status = error.message ?: "Det gick inte att skapa appspecifikationen."
                             } finally {
@@ -162,7 +204,18 @@ fun AppForgeScreen(
                 if (status.isNotBlank()) Text(status, color = ForgeMuted, fontSize = 13.sp)
                 if (blueprint.isNotBlank()) {
                     Column(Modifier.fillMaxWidth().background(ForgePanel, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                        Text("APPENS PLAN", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        generatedProject?.let { project ->
+                            Text("ANDROID-PROJEKT SKAPAT", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(project.appName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("${project.fileCount} projektfiler • ${project.packageName}", color = ForgeMuted, fontSize = 12.sp)
+                            Text("Källkoden är sparad lokalt i appens projektmapp. Exportera ZIP-filen för att öppna projektet i Android Studio.", color = ForgeMuted, fontSize = 12.sp)
+                            OutlinedButton(
+                                onClick = { exportLauncher.launch("${project.packageName.substringAfterLast('.')}-project.zip") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Exportera Android-projekt (ZIP)") }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Text("APPENS AI-SPECIFIKATION", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(blueprint, color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
                         Spacer(Modifier.height(12.dp))
