@@ -508,7 +508,7 @@ jobs:
           name: generated-app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-""".trimIndent() + "\\n"
+""".trimIndent() + "\n"
 
     private fun readmeFile(spec: AppSpec) = """
 # ${spec.name}
