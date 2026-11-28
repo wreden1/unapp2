@@ -30,6 +30,7 @@ object AppProjectGenerator {
         check(root.mkdirs()) { "Kunde inte skapa projektmappen." }
         val packagePath = spec.packageName.replace('.', '/')
         val files = linkedMapOf(
+            ".github/workflows/build-apk.yml" to generatedApkWorkflow(),
             "settings.gradle.kts" to settingsFile(),
             "build.gradle.kts" to rootBuildFile(),
             "gradle.properties" to gradleProperties(),
@@ -94,6 +95,12 @@ object AppProjectGenerator {
                 screens += ScreenSpec(title, screenDescription, buttons, type)
             }
         }
+        // Ignore empty placeholder screens emitted by some AI responses.
+        val meaningfulScreens = screens.filter { screen ->
+            screen.type == "calculator" || screen.description.isNotBlank() || screen.buttons.isNotEmpty()
+        }
+        screens.clear()
+        screens.addAll(meaningfulScreens)
         if (screens.isEmpty()) {
             val fallbackType = if (isCalculatorText(name + " " + appDescription)) "calculator" else "standard"
             screens += ScreenSpec(
@@ -318,7 +325,7 @@ private fun CalculatorContent() {
         listOf("7", "8", "9", "÷"),
         listOf("4", "5", "6", "×"),
         listOf("1", "2", "3", "-"),
-        listOf("0", ".", "(", "+")
+        listOf("0", ".", "(", ")")
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
@@ -348,6 +355,9 @@ private fun CalculatorContent() {
             }
             Button(onClick = { expression = expression.dropLast(1); answer = "" }, modifier = Modifier.weight(1f)) {
                 Text("Radera")
+            }
+            Button(onClick = { expression += "+"; answer = "" }, modifier = Modifier.weight(1f)) {
+                Text("+")
             }
             Button(
                 onClick = {
@@ -454,12 +464,63 @@ private class SafeMathParser(private val source: String) {
 """.trimIndent() + "\n"
     }
 
+    private fun generatedApkWorkflow() = """
+name: Build generated Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out generated project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+""".trimIndent() + "\\n"
+
     private fun readmeFile(spec: AppSpec) = """
 # ${spec.name}
 
 ${spec.description}
 
-## Build
+## Build APK automatically (recommended)
+1. Create a GitHub repository for this project and upload all files, including the `.github/workflows/build-apk.yml` file.
+2. Open the repository Actions tab and run **Build generated Android APK**, or push a commit to the main branch.
+3. When the workflow succeeds, open its run and download the `generated-app-debug-apk` artifact. Extract the ZIP to get the installable APK.
+
+## Build locally
 Open this folder in Android Studio and build the app run configuration.
 
 - Package: ${spec.packageName}
