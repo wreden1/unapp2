@@ -98,7 +98,7 @@ object AppProjectGenerator {
         val value = candidate.trim().lowercase(Locale.ROOT)
         if (value.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+"))) return value.take(100)
         val slug = appName.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "").ifBlank { "myapp" }.take(24)
-        return "com.unapp.generated.$slug"
+        return "com.unapp.generated.app$slug"
     }
 
     private fun clean(value: String): String =
