@@ -364,7 +364,8 @@ private fun CalculatorContent() {
 }
 
 private fun evaluateMathExpression(source: String): String {
-    val value = SafeMathParser(source.replace(',', '.')).parse()
+    val normalized = source.replace('×', '*').replace('÷', '/').replace(',', '.')
+    val value = SafeMathParser(normalized).parse()
     require(value.isFinite()) { "Resultatet är inte ett ändligt tal." }
     val decimal = java.math.BigDecimal.valueOf(value).stripTrailingZeros()
     return decimal.toPlainString()
