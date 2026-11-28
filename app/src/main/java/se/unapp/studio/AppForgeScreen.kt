@@ -242,7 +242,7 @@ private fun ForgePreviewDialog(project: ForgeProject, onDismiss: () -> Unit) {
                 )
                 Text(project.blueprint, color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
                 Text(
-                    "Det här är en visuell förhandsvisning av AI:ns appplan – inte en färdig, körbar app ännu. Dina andra UnApp-funktioner påverkas inte.",
+                    "Det här är en förhandsvisning av AI:ns appplan, inte en färdig, körbar app ännu.",
                     color = ForgeMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
