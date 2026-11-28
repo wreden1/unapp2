@@ -198,7 +198,7 @@ fun AppForgeScreen(
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (isGenerating) "Skapar..." else "Skapa appspecifikation med lokal AI", fontWeight = FontWeight.Bold)
+                    Text(if (isGenerating) "Skapar..." else "Skapa Android-app med lokal AI", fontWeight = FontWeight.Bold)
                 }
 
                 if (status.isNotBlank()) Text(status, color = ForgeMuted, fontSize = 13.sp)
