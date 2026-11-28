@@ -19,7 +19,7 @@ data class GeneratedProjectResult(
 
 object AppProjectGenerator {
     private data class ActionSpec(val label: String, val result: String)
-    private data class ScreenSpec(val title: String, val description: String, val buttons: List<ActionSpec>)
+    private data class ScreenSpec(val title: String, val description: String, val buttons: List<ActionSpec>, val type: String)
     private data class AppSpec(val name: String, val packageName: String, val description: String, val screens: List<ScreenSpec>)
 
     fun generate(context: Context, requestedName: String, userDescription: String, aiResponse: String, allowedPermissions: Set<String>): GeneratedProjectResult {
@@ -84,15 +84,30 @@ object AppProjectGenerator {
                         buttons += ActionSpec(label, result)
                     }
                 }
-                screens += ScreenSpec(title, screenDescription, buttons)
+                val screenText = (listOf(title, screenDescription) + buttons.flatMap { listOf(it.label, it.result) }).joinToString(" ")
+                val requestedType = clean(item.optString("type"))
+                val type = if (requestedType.equals("calculator", ignoreCase = true) || isCalculatorText(screenText)) {
+                    "calculator"
+                } else {
+                    "standard"
+                }
+                screens += ScreenSpec(title, screenDescription, buttons, type)
             }
         }
-        if (screens.isEmpty()) screens += ScreenSpec(
-            "Startsida", appDescription.ifBlank { "Din nya Android-app." },
-            listOf(ActionSpec("Kom igång", "Appen är skapad och redo att byggas vidare på."))
-        )
+        if (screens.isEmpty()) {
+            val fallbackType = if (isCalculatorText(name + " " + appDescription)) "calculator" else "standard"
+            screens += ScreenSpec(
+                "Startsida", appDescription.ifBlank { "Din nya Android-app." },
+                listOf(ActionSpec("Kom igång", "Appen är skapad och redo att byggas vidare på.")),
+                fallbackType
+            )
+        }
         return AppSpec(name, pkg, appDescription, screens)
     }
+
+    private fun isCalculatorText(value: String): Boolean =
+        Regex("(?i)(miniräknare|kalkylator|räknare|calculator|räkna|beräkna|matematik|matte)")
+            .containsMatchIn(value)
 
     private fun sanitizePackage(candidate: String, appName: String): String {
         val value = candidate.trim().lowercase(Locale.ROOT)
@@ -202,6 +217,7 @@ $permissions
         AppScreen(
             title = ${k(screen.title)},
             description = ${k(screen.description)},
+            type = ${k(screen.type)},
             actions = listOf(
 $actions
             )
@@ -235,7 +251,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 private data class AppAction(val label: String, val result: String)
-private data class AppScreen(val title: String, val description: String, val actions: List<AppAction>)
+private data class AppScreen(val title: String, val description: String, val actions: List<AppAction>, val type: String)
 
 private val appScreens = listOf(
 $screens
@@ -277,14 +293,159 @@ private fun GeneratedApp() {
                 Text(${k(spec.name)}, style = MaterialTheme.typography.labelLarge)
                 Text(screen.title, style = MaterialTheme.typography.headlineMedium)
                 Text(screen.description, style = MaterialTheme.typography.bodyLarge)
-                screen.actions.forEach { action ->
-                    Button(onClick = { feedback = action.result }, modifier = Modifier.fillMaxWidth()) {
-                        Text(action.label)
+                if (screen.type == "calculator") {
+                    CalculatorContent()
+                } else {
+                    screen.actions.forEach { action ->
+                        Button(onClick = { feedback = action.result }, modifier = Modifier.fillMaxWidth()) {
+                            Text(action.label)
+                        }
                     }
+                    if (feedback.isNotBlank()) Text(feedback, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (feedback.isNotBlank()) Text(feedback, style = MaterialTheme.typography.bodyMedium)
             }
         }
+    }
+}
+
+@Composable
+private fun CalculatorContent() {
+    var expression by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    val keyRows = listOf(
+        listOf("7", "8", "9", "÷"),
+        listOf("4", "5", "6", "×"),
+        listOf("1", "2", "3", "-"),
+        listOf("0", ".", "(", "+")
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = expression,
+            onValueChange = { expression = it; answer = "" },
+            label = { Text("Skriv ett uttryck") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(if (answer.isBlank()) "Exempel: 12 × (3 + 2)" else answer)
+        keyRows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { key ->
+                    Button(
+                        onClick = {
+                            expression += when (key) { "×" -> "*"; "÷" -> "/"; else -> key }
+                            answer = ""
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(key) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { expression = ""; answer = "" }, modifier = Modifier.weight(1f)) {
+                Text("Rensa")
+            }
+            Button(onClick = { expression = expression.dropLast(1); answer = "" }, modifier = Modifier.weight(1f)) {
+                Text("Radera")
+            }
+            Button(
+                onClick = {
+                    answer = try {
+                        "Resultat: " + evaluateMathExpression(expression)
+                    } catch (_: Exception) {
+                        "Ogiltigt uttryck"
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("=") }
+        }
+    }
+}
+
+private fun evaluateMathExpression(source: String): String {
+    val value = SafeMathParser(source.replace(',', '.')).parse()
+    require(value.isFinite()) { "Resultatet är inte ett ändligt tal." }
+    val decimal = java.math.BigDecimal.valueOf(value).stripTrailingZeros()
+    return decimal.toPlainString()
+}
+
+private class SafeMathParser(private val source: String) {
+    private var position = 0
+
+    fun parse(): Double {
+        val result = parseExpression()
+        skipSpaces()
+        require(position == source.length) { "Oväntat tecken." }
+        require(result.isFinite()) { "Ogiltigt resultat." }
+        return result
+    }
+
+    private fun parseExpression(): Double {
+        var value = parseTerm()
+        while (true) {
+            skipSpaces()
+            value = when (peek()) {
+                '+' -> { position++; value + parseTerm() }
+                '-' -> { position++; value - parseTerm() }
+                else -> return value
+            }
+        }
+    }
+
+    private fun parseTerm(): Double {
+        var value = parseFactor()
+        while (true) {
+            skipSpaces()
+            value = when (peek()) {
+                '*' -> { position++; value * parseFactor() }
+                '/' -> {
+                    position++
+                    val divisor = parseFactor()
+                    require(divisor != 0.0) { "Division med noll." }
+                    value / divisor
+                }
+                else -> return value
+            }
+        }
+    }
+
+    private fun parseFactor(): Double {
+        skipSpaces()
+        return when (peek()) {
+            '+' -> { position++; parseFactor() }
+            '-' -> { position++; -parseFactor() }
+            '(' -> {
+                position++
+                val value = parseExpression()
+                skipSpaces()
+                require(peek() == ')') { "Saknar högerparentes." }
+                position++
+                value
+            }
+            else -> parseNumber()
+        }
+    }
+
+    private fun parseNumber(): Double {
+        skipSpaces()
+        val start = position
+        var decimalSeen = false
+        var digitSeen = false
+        while (position < source.length) {
+            val char = source[position]
+            when {
+                char.isDigit() -> { digitSeen = true; position++ }
+                char == '.' && !decimalSeen -> { decimalSeen = true; position++ }
+                else -> break
+            }
+        }
+        require(digitSeen) { "Tal förväntades." }
+        return source.substring(start, position).toDouble()
+    }
+
+    private fun peek(): Char? = source.getOrNull(position)
+
+    private fun skipSpaces() {
+        while (position < source.length && source[position].isWhitespace()) position++
     }
 }
 """.trimIndent() + "\n"
