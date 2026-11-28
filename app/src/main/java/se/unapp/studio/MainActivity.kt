@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import android.os.Bundle
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +16,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun UnAppBuilderRoot(onExit: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val localAiEngine = remember { LocalAiEngine(context) }
 
     AppForgeScreen(
