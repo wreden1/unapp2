@@ -208,7 +208,7 @@ fun AppForgeScreen(
                             Text("ANDROID-PROJEKT SKAPAT", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text(project.appName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text("${project.fileCount} projektfiler • ${project.packageName}", color = ForgeMuted, fontSize = 12.sp)
-                            Text("Källkoden är sparad lokalt i appens projektmapp. Exportera ZIP-filen för att öppna projektet i Android Studio.", color = ForgeMuted, fontSize = 12.sp)
+                            Text("ZIP-filen innehåller ett färdigt GitHub Actions-bygge. Ladda upp projektfilerna till ett GitHub-repo och kör Build generated Android APK under fliken Actions för att få APK-filen.", color = ForgeMuted, fontSize = 12.sp)
                             OutlinedButton(
                                 onClick = { exportLauncher.launch("${project.packageName.substringAfterLast('.')}-project.zip") },
                                 modifier = Modifier.fillMaxWidth()
