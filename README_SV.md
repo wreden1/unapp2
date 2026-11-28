@@ -11,6 +11,7 @@ UnApp2 är renodlat till en enda huvudfunktion: att hjälpa användaren skapa An
 - Källkodsgenerator som skapar ett Android Studio-projekt med Gradle, manifest, Kotlin/Compose-skärmar och README.
 - Första riktiga funktionsmallen: miniräknare med inmatning, fyra räknesätt, parenteser, decimaler och säker beräkning av matematiska uttryck.
 - Export av det genererade projektet som ZIP via Androids filväljare.
+- Varje exporterat projekt innehåller nu `.github/workflows/build-apk.yml` för automatiskt APK-bygge i GitHub Actions.
 - GitHub Actions-workflow för att bygga UnApp2:s egen test-APK.
 
 ## Borttaget
@@ -20,7 +21,7 @@ UnApp2 är renodlat till en enda huvudfunktion: att hjälpa användaren skapa An
 - Den gamla startsidan med allmän chatt, sparade idéer och övriga funktionskort.
 
 ## Aktuell begränsning
-Källkodsgeneratorn kan skapa startprojekt med skärmar, texter, knappar och enkel lokal navigation. Miniräknare har nu en särskild funktionsmall som utför beräkningar i appen. Övriga önskemål kan fortfarande bli enbart gränssnitt eller knappfeedback; generatorn kan ännu inte automatiskt implementera godtyckliga avancerade funktioner, ansluta externa tjänster eller kompilera en separat APK direkt på telefonen. Nästa steg är att verifiera genererade projekt, bygga ut fler riktiga funktionsmallar och därefter koppla på automatisk APK-byggning.
+Källkodsgeneratorn kan skapa startprojekt med skärmar, texter, knappar och enkel lokal navigation. Tomma AI-skärmar filtreras bort. Miniräknare har en särskild funktionsmall med inmatning, fyra räknesätt, parenteser, rensa, radera och resultatberäkning. Övriga önskemål kan fortfarande bli enbart gränssnitt eller knappfeedback; generatorn kan ännu inte automatiskt implementera godtyckliga avancerade funktioner eller ansluta externa tjänster. APK för ett genererat projekt byggs i GitHub Actions: exportera ZIP, lägg upp projektfilerna i ett GitHub-repository och kör workflowen **Build generated Android APK** under Actions. APK-filen hämtas sedan från workflowens artefakt. Det sker inte direkt på telefonen.
 
 ## Lokal AI
 AI-modellen laddas ner första gången och körs därefter lokalt på enheten. Första nedladdningen kräver internet. Appens AI-inferens är avsedd att fungera offline efter nedladdningen.
