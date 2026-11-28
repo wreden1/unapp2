@@ -10,8 +10,8 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
- * Offline inference adapter. The native llama.cpp engine is shared by the
- * Android binding; each character chat reloads its own system prompt/history.
+ * Offline inference adapter used by AppForge to generate app specifications.
+ * The native llama.cpp engine is shared by the Android binding.
  */
 internal const val CHAT_HISTORY_MESSAGE_LIMIT = 24
 
