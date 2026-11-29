@@ -118,7 +118,7 @@ object GitHubApkBuilder {
         var runId: Long? = null
         var runStatus = ""
         var conclusion = ""
-        repeat(90) {
+        for (attempt in 0 until 90) {
             delay(5_000)
             val runs = JSONObject(request(
                 "$API/repos/$REPO/actions/workflows/build-generated-apk.yml/runs?branch=main&event=workflow_dispatch&per_page=10",
@@ -136,10 +136,9 @@ object GitHubApkBuilder {
                 runId = candidate.optLong("id")
                 runStatus = candidate.optString("status")
                 conclusion = candidate.optString("conclusion")
-                if (runStatus == "completed") return@repeat
             }
             report(if (runId == null) "Väntar på att bygget ska starta..." else "Bygger APK... (${runStatus})")
-            if (runStatus == "completed") return@withContext@repeat
+            if (runStatus == "completed") break
         }
         val completedRunId = runId ?: error("Hittade inte GitHub-bygget. Kontrollera att token har behörigheten Actions: read/write.")
         check(runStatus == "completed") { "APK-bygget tar längre tid än väntat. Öppna GitHub Actions för att kontrollera status." }
