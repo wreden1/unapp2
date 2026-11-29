@@ -89,6 +89,7 @@ fun AppForgeScreen(
     var showGithubDialog by remember { mutableStateOf(false) }
     var githubToken by remember { mutableStateOf("") }
     var githubConnected by remember { mutableStateOf(GitHubApkBuilder.hasToken(context)) }
+    var isCheckingGithub by remember { mutableStateOf(false) }
     var isBuildingApk by remember { mutableStateOf(false) }
     var builtApk by remember { mutableStateOf<java.io.File?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -363,16 +364,28 @@ fun AppForgeScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        runCatching { GitHubApkBuilder.saveToken(context, githubToken) }
-                            .onSuccess {
-                                githubConnected = true
-                                githubToken = ""
-                                showGithubDialog = false
-                                status = "GitHub är anslutet. Du kan nu bygga APK-filer direkt i appen."
+                    TextButton(
+                        enabled = !isCheckingGithub && githubToken.isNotBlank(),
+                        onClick = {
+                            scope.launch {
+                                isCheckingGithub = true
+                                try {
+                                    GitHubApkBuilder.saveToken(context, githubToken)
+                                    GitHubApkBuilder.verifyConnection(context)
+                                    githubConnected = true
+                                    githubToken = ""
+                                    showGithubDialog = false
+                                    status = "GitHub-anslutningen fungerar. Tryck nu på ”Bygg APK automatiskt”."
+                                } catch (error: Throwable) {
+                                    GitHubApkBuilder.clearToken(context)
+                                    githubConnected = false
+                                    status = error.message ?: "GitHub kunde inte verifiera tokenen."
+                                } finally {
+                                    isCheckingGithub = false
+                                }
                             }
-                            .onFailure { status = it.message ?: "Kunde inte spara GitHub-token." }
-                    }) { Text("Spara anslutning") }
+                        }
+                    ) { Text(if (isCheckingGithub) "Kontrollerar token..." else "Testa och spara anslutning") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showGithubDialog = false }) { Text("Stäng") }
