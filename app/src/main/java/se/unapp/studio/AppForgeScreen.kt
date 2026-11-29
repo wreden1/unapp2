@@ -244,6 +244,7 @@ fun AppForgeScreen(
                             Button(
                                 onClick = {
                                     if (!githubConnected) {
+                                        status = "Anslut GitHub innan du bygger APK."
                                         showGithubDialog = true
                                     } else {
                                         isBuildingApk = true
@@ -267,7 +268,29 @@ fun AppForgeScreen(
                                 },
                                 enabled = !isBuildingApk,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (isBuildingApk) "Bygger APK..." else "Bygg APK automatiskt") }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    if (isBuildingApk) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                    }
+                                    Text(if (isBuildingApk) "Bygger APK..." else "Bygg APK automatiskt")
+                                }
+                            }
+                            if (status.isNotBlank()) {
+                                Text(
+                                    status,
+                                    color = if (status.contains("misslyck") || status.contains("Kunde inte") || status.contains("fel", ignoreCase = true)) MaterialTheme.colorScheme.error else ForgeMuted,
+                                    fontSize = 13.sp
+                                )
+                            }
                             builtApk?.let {
                                 OutlinedButton(
                                     onClick = { apkExportLauncher.launch("${project.packageName.substringAfterLast('.')}.apk") },
