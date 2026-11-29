@@ -80,6 +80,12 @@ object GitHubApkBuilder {
         return generator.generateKey()
     }
 
+    suspend fun verifyConnection(context: Context) = withContext(Dispatchers.IO) {
+        val token = readToken(context)
+        request("$API/repos/$REPO", "GET", token)
+        request("$API/repos/$REPO/actions/workflows/build-generated-apk.yml", "GET", token)
+    }
+
     suspend fun buildAndDownload(
         context: Context,
         projectDirectory: File,
