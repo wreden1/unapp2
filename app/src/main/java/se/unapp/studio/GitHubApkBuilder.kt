@@ -89,8 +89,15 @@ object GitHubApkBuilder {
         val token = readToken(context)
         val slug = packageName.substringAfterLast('.').replace(Regex("[^A-Za-z0-9_-]"), "")
             .ifBlank { "app" }.take(35)
-        val projectPath = "generated-apps/$slug-${System.currentTimeMillis()}"
-        val base = "$API/repos/$REPO/contents"
+        val buildId = "$slug-${System.currentTimeMillis()}"
+        val projectPath = "generated-apps/$buildId"
+        val branch = "build-app-$buildId"
+        val repoApi = "$API/repos/$REPO"
+        val mainRef = JSONObject(request("$repoApi/git/ref/heads/main", "GET", token))
+        val mainSha = mainRef.getJSONObject("object").getString("sha")
+        request("$repoApi/git/refs", "POST", token,
+            JSONObject().put("ref", "refs/heads/$branch").put("sha", mainSha).toString())
+        val base = "$repoApi/contents"
 
         val files = projectDirectory.walkTopDown().filter { it.isFile }.toList()
         require(files.isNotEmpty()) { "Projektmappen är tom." }
@@ -100,7 +107,7 @@ object GitHubApkBuilder {
             withContext(Dispatchers.Main) { report("Laddar upp projektfiler: ${index + 1}/${files.size}") }
             val body = JSONObject().apply {
                 put("message", "Add generated app file: $relative")
-                put("branch", "main")
+                put("branch", branch)
                 put("content", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
             }
             request("$base/${encodePath(remotePath)}", "PUT", token, body.toString())
@@ -111,7 +118,7 @@ object GitHubApkBuilder {
             "$API/repos/$REPO/actions/workflows/build-generated-apk.yml/dispatches",
             "POST",
             token,
-            JSONObject().put("ref", "main")
+            JSONObject().put("ref", branch)
                 .put("inputs", JSONObject().put("project_path", projectPath)).toString()
         )
         val startedAt = System.currentTimeMillis() - 10_000L
@@ -121,7 +128,7 @@ object GitHubApkBuilder {
         for (attempt in 0 until 90) {
             delay(5_000)
             val runs = JSONObject(request(
-                "$API/repos/$REPO/actions/workflows/build-generated-apk.yml/runs?branch=main&event=workflow_dispatch&per_page=10",
+                "$API/repos/$REPO/actions/workflows/build-generated-apk.yml/runs?branch=$branch&event=workflow_dispatch&per_page=10",
                 "GET", token
             ))
             val array = runs.optJSONArray("workflow_runs") ?: JSONArray()
@@ -168,7 +175,9 @@ object GitHubApkBuilder {
                 zip.closeEntry()
             }
         }
-        apk ?: error("APK-filen saknades i GitHub-artefakten.")
+        val completedApk = apk ?: error("APK-filen saknades i GitHub-artefakten.")
+        runCatching { request("$repoApi/git/refs/heads/$branch", "DELETE", token) }
+        completedApk
     }
 
     private fun encodePath(path: String): String =
