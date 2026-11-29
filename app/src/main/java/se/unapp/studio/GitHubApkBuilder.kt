@@ -97,7 +97,7 @@ object GitHubApkBuilder {
         files.forEachIndexed { index, file ->
             val relative = file.relativeTo(projectDirectory).invariantSeparatorsPath
             val remotePath = "$projectPath/$relative"
-            report("Laddar upp projektfiler: ${index + 1}/${files.size}")
+            withContext(Dispatchers.Main) { report("Laddar upp projektfiler: ${index + 1}/${files.size}") }
             val body = JSONObject().apply {
                 put("message", "Add generated app file: $relative")
                 put("branch", "main")
@@ -106,7 +106,7 @@ object GitHubApkBuilder {
             request("$base/${encodePath(remotePath)}", "PUT", token, body.toString())
         }
 
-        report("Startar APK-bygget i GitHub Actions...")
+        withContext(Dispatchers.Main) { report("Startar APK-bygget i GitHub Actions...") }
         request(
             "$API/repos/$REPO/actions/workflows/build-generated-apk.yml/dispatches",
             "POST",
@@ -137,14 +137,14 @@ object GitHubApkBuilder {
                 runStatus = candidate.optString("status")
                 conclusion = candidate.optString("conclusion")
             }
-            report(if (runId == null) "Väntar på att bygget ska starta..." else "Bygger APK... (${runStatus})")
+            withContext(Dispatchers.Main) { report(if (runId == null) "Väntar på att bygget ska starta..." else "Bygger APK... (${runStatus})") }
             if (runStatus == "completed") break
         }
         val completedRunId = runId ?: error("Hittade inte GitHub-bygget. Kontrollera att token har behörigheten Actions: read/write.")
         check(runStatus == "completed") { "APK-bygget tar längre tid än väntat. Öppna GitHub Actions för att kontrollera status." }
         check(conclusion == "success") { "GitHub kunde inte bygga appen. Öppna byggloggen i GitHub Actions för felorsaken." }
 
-        report("Hämtar den färdiga APK-filen...")
+        withContext(Dispatchers.Main) { report("Hämtar den färdiga APK-filen...") }
         val artifacts = JSONObject(request(
             "$API/repos/$REPO/actions/runs/$completedRunId/artifacts",
             "GET", token
