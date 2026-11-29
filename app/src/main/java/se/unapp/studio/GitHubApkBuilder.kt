@@ -209,7 +209,8 @@ object GitHubApkBuilder {
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val message = runCatching { JSONObject(response).optString("message") }.getOrDefault(response)
-                error("GitHub API ($code): $message")
+                val endpoint = runCatching { URL(url).path }.getOrDefault("okänd adress")
+                error("GitHub API ($code) vid $method $endpoint: $message")
             }
             return response
         } finally {
