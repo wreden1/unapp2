@@ -10,11 +10,12 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PROJECT_PATH: ${{ inputs.project_path }}
     steps:
       - name: Check out UnApp2 and generated project
         uses: actions/checkout@v4
@@ -22,12 +23,12 @@ jobs:
       - name: Validate project path
         shell: bash
         run: |
-          case "${{ inputs.project_path }}" in
-            generated-apps/*) ;;
-            *) echo "Invalid project path"; exit 1 ;;
-          esac
-          test -f "${{ inputs.project_path }}/settings.gradle.kts"
-          test -f "${{ inputs.project_path }}/app/build.gradle.kts"
+          if [[ ! "$PROJECT_PATH" =~ ^generated-apps/[A-Za-z0-9_-]+$ ]]; then
+            echo "Invalid project path"
+            exit 1
+          fi
+          test -f "$PROJECT_PATH/settings.gradle.kts"
+          test -f "$PROJECT_PATH/app/build.gradle.kts"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -47,12 +48,12 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build APK
-        run: gradle --no-daemon --stacktrace -p "${{ inputs.project_path }}" assembleDebug
+        run: gradle --no-daemon --stacktrace -p "$PROJECT_PATH" assembleDebug
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: generated-app-debug-apk
-          path: ${{ inputs.project_path }}/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_PATH }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
