@@ -11,6 +11,8 @@ UnApp2 är renodlat till en enda huvudfunktion: att hjälpa användaren skapa An
 - Källkodsgenerator som skapar ett Android Studio-projekt med Gradle, manifest, Kotlin/Compose-skärmar och README.
 - Första riktiga funktionsmallen: miniräknare med inmatning, fyra räknesätt, parenteser, decimaler och säker beräkning av matematiska uttryck.
 - Export av det genererade projektet som ZIP via Androids filväljare.
+- Automatisk APK-byggning direkt i UnApp2 via GitHub Actions: projektet laddas upp till en tillfällig branch, byggs i molnet och APK-filen hämtas tillbaka till telefonen.
+- GitHub-token krypteras lokalt med Android Keystore och kan kopplas från i appen.
 - Varje exporterat projekt innehåller nu `.github/workflows/build-apk.yml` för automatiskt APK-bygge i GitHub Actions.
 - GitHub Actions-workflow för att bygga UnApp2:s egen test-APK.
 
@@ -21,7 +23,12 @@ UnApp2 är renodlat till en enda huvudfunktion: att hjälpa användaren skapa An
 - Den gamla startsidan med allmän chatt, sparade idéer och övriga funktionskort.
 
 ## Aktuell begränsning
-Källkodsgeneratorn kan skapa startprojekt med skärmar, texter, knappar och enkel lokal navigation. Tomma AI-skärmar filtreras bort. Miniräknare har en särskild funktionsmall med inmatning, fyra räknesätt, parenteser, rensa, radera och resultatberäkning. Övriga önskemål kan fortfarande bli enbart gränssnitt eller knappfeedback; generatorn kan ännu inte automatiskt implementera godtyckliga avancerade funktioner eller ansluta externa tjänster. APK för ett genererat projekt byggs i GitHub Actions: exportera ZIP, lägg upp projektfilerna i ett GitHub-repository och kör workflowen **Build generated Android APK** under Actions. APK-filen hämtas sedan från workflowens artefakt. Det sker inte direkt på telefonen.
+Källkodsgeneratorn kan skapa startprojekt med skärmar, texter, knappar och enkel lokal navigation. Tomma AI-skärmar filtreras bort. Miniräknare har en särskild funktionsmall med inmatning, fyra räknesätt, parenteser, rensa, radera och resultatberäkning. Övriga önskemål kan fortfarande bli enbart gränssnitt eller knappfeedback; generatorn kan ännu inte automatiskt implementera godtyckliga avancerade funktioner eller ansluta externa tjänster. APK för ett genererat projekt byggs i GitHub Actions. Efter en engångsanslutning till GitHub kan användaren trycka på **Bygg APK automatiskt** i UnApp2. Appen laddar upp projektet till en separat bygg-branch, startar workflowen, väntar på resultatet och hämtar APK-artefakten. APK-filen kan sedan sparas via Androids filväljare. Själva kompileringen sker i GitHubs molnmiljö, inte på telefonen.
+
+### GitHub-anslutning för APK-bygge
+Skapa en finmaskig personal access token för endast repositoryt `wreden1/unapp2` med behörigheterna **Contents: Read and write** och **Actions: Read and write**. Klistra in token i UnApp2 under **Anslut GitHub**. Token krypteras med Android Keystore och lagras lokalt på enheten. Dela aldrig token med någon annan. Koppla från den i appen när du vill återkalla den lokala lagringen; återkalla även token i GitHub om den inte längre ska användas.
+
+Varje byggning använder en separat branch med namnet `build-app-*`. Vid lyckat bygge hämtas APK-filen och bygg-branchen tas bort.
 
 ## Lokal AI
 AI-modellen laddas ner första gången och körs därefter lokalt på enheten. Första nedladdningen kräver internet. Appens AI-inferens är avsedd att fungera offline efter nedladdningen.
