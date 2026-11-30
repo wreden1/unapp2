@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -86,10 +85,6 @@ fun AppForgeScreen(
     var projects by remember { mutableStateOf(loadForgeProjects(context)) }
     var previewProject by remember { mutableStateOf<ForgeProject?>(null) }
     var generatedProject by remember { mutableStateOf<GeneratedProjectResult?>(null) }
-    var showGithubDialog by remember { mutableStateOf(false) }
-    var githubToken by remember { mutableStateOf("") }
-    var githubConnected by remember { mutableStateOf(GitHubApkBuilder.hasToken(context)) }
-    var isCheckingGithub by remember { mutableStateOf(false) }
     var isBuildingApk by remember { mutableStateOf(false) }
     var builtApk by remember { mutableStateOf<java.io.File?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -232,71 +227,16 @@ fun AppForgeScreen(
                             Text("ANDROID-PROJEKT SKAPAT", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text(project.appName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text("${project.fileCount} projektfiler • ${project.packageName}", color = ForgeMuted, fontSize = 12.sp)
-                            Text("Bygg en riktig installationsfil direkt från UnApp2. Projektet skickas till GitHub Actions och APK-filen hämtas tillbaka automatiskt.", color = ForgeMuted, fontSize = 12.sp)
+                            Text(
+                                "APK-bygge utan GitHub är under utveckling. Appen ska kompilera APK-filen direkt på telefonen. Ingen uppladdning eller molnbyggning ska användas.",
+                                color = ForgeMuted,
+                                fontSize = 12.sp
+                            )
                             OutlinedButton(
-                                onClick = { exportLauncher.launch("${project.packageName.substringAfterLast('.')}-project.zip") },
+                                onClick = { status = "Den lokala APK-byggmotorn är ännu inte färdig." },
+                                enabled = false,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Exportera Android-projekt (ZIP)") }
-                            OutlinedButton(
-                                onClick = { showGithubDialog = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (githubConnected) "GitHub är anslutet – ändra anslutning" else "Anslut GitHub för APK-bygge") }
-                            Button(
-                                onClick = {
-                                    if (!githubConnected) {
-                                        status = "Anslut GitHub innan du bygger APK."
-                                        showGithubDialog = true
-                                    } else {
-                                        isBuildingApk = true
-                                        builtApk = null
-                                        status = "Förbereder APK-bygget..."
-                                        scope.launch {
-                                            try {
-                                                builtApk = GitHubApkBuilder.buildAndDownload(
-                                                    context,
-                                                    project.projectDirectory,
-                                                    project.packageName
-                                                ) { message -> status = message }
-                                                status = "APK klar! Spara filen till telefonen."
-                                            } catch (error: Throwable) {
-                                                status = error.message ?: "APK-bygget misslyckades."
-                                            } finally {
-                                                isBuildingApk = false
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !isBuildingApk,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                ) {
-                                    if (isBuildingApk) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                    }
-                                    Text(if (isBuildingApk) "Bygger APK..." else "Bygg APK automatiskt")
-                                }
-                            }
-                            if (status.isNotBlank()) {
-                                Text(
-                                    status,
-                                    color = if (status.contains("misslyck") || status.contains("Kunde inte") || status.contains("fel", ignoreCase = true)) MaterialTheme.colorScheme.error else ForgeMuted,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            builtApk?.let {
-                                OutlinedButton(
-                                    onClick = { apkExportLauncher.launch("${project.packageName.substringAfterLast('.')}.apk") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Spara APK på telefonen") }
-                            }
+                            ) { Text("Lokalt APK-bygge – under utveckling") }
                             Spacer(Modifier.height(8.dp))
                         }
                         Text("APPENS AI-SPECIFIKATION", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -345,78 +285,6 @@ fun AppForgeScreen(
                 }
                 Spacer(Modifier.height(24.dp))
             }
-        }
-        if (showGithubDialog) {
-            AlertDialog(
-                onDismissRequest = { showGithubDialog = false },
-                title = { Text("Anslut GitHub", color = Color.White) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "Skapa en finmaskig GitHub-token för repositoryt wreden1/unapp2. Ge endast behörigheterna Contents: Read and write samt Actions: Read and write. Token krypteras lokalt med Android Keystore på telefonen.",
-                            color = ForgeMuted,
-                            fontSize = 13.sp
-                        )
-                        OutlinedButton(
-                            onClick = {
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://github.com/settings/personal-access-tokens/new")
-                                )
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Skapa GitHub-token") }
-                        OutlinedTextField(
-                            value = githubToken,
-                            onValueChange = { githubToken = it.trim() },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("GitHub-token") },
-                            placeholder = { Text("github_pat_...") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation()
-                        )
-                        if (githubConnected) {
-                            TextButton(onClick = {
-                                GitHubApkBuilder.clearToken(context)
-                                githubConnected = false
-                                githubToken = ""
-                                status = "GitHub-anslutningen har tagits bort från telefonen."
-                            }) { Text("Koppla från GitHub") }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = !isCheckingGithub && githubToken.isNotBlank(),
-                        onClick = {
-                            scope.launch {
-                                isCheckingGithub = true
-                                try {
-                                    GitHubApkBuilder.saveToken(context, githubToken)
-                                    GitHubApkBuilder.verifyConnection(context)
-                                    githubConnected = true
-                                    githubToken = ""
-                                    showGithubDialog = false
-                                    status = "GitHub-anslutningen fungerar. Tryck nu på ”Bygg APK automatiskt”."
-                                } catch (error: Throwable) {
-                                    GitHubApkBuilder.clearToken(context)
-                                    githubConnected = false
-                                    status = error.message ?: "GitHub kunde inte verifiera tokenen."
-                                } finally {
-                                    isCheckingGithub = false
-                                }
-                            }
-                        }
-                    ) { Text(if (isCheckingGithub) "Kontrollerar token..." else "Testa och spara anslutning") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showGithubDialog = false }) { Text("Stäng") }
-                },
-                containerColor = ForgePanel,
-                titleContentColor = Color.White,
-                textContentColor = Color.White
-            )
         }
         previewProject?.let { project ->
             ForgePreviewDialog(project = project, onDismiss = { previewProject = null })
