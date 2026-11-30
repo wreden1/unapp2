@@ -85,8 +85,6 @@ fun AppForgeScreen(
     var projects by remember { mutableStateOf(loadForgeProjects(context)) }
     var previewProject by remember { mutableStateOf<ForgeProject?>(null) }
     var generatedProject by remember { mutableStateOf<GeneratedProjectResult?>(null) }
-    var isBuildingApk by remember { mutableStateOf(false) }
-    var builtApk by remember { mutableStateOf<java.io.File?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
@@ -102,23 +100,6 @@ fun AppForgeScreen(
                 status = "Android-projektet exporterades som ZIP."
             }.onFailure { error ->
                 status = error.message ?: "Exporten misslyckades."
-            }
-        }
-    }
-
-    val apkExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
-    ) { uri ->
-        val apk = builtApk
-        if (uri != null && apk != null) {
-            runCatching {
-                val output = context.contentResolver.openOutputStream(uri)
-                    ?: error("Kunde inte öppna den valda platsen.")
-                output.use { stream -> apk.inputStream().use { input -> input.copyTo(stream) } }
-            }.onSuccess {
-                status = "APK-filen har sparats. Öppna den från Filer för att installera appen."
-            }.onFailure { error ->
-                status = error.message ?: "Det gick inte att spara APK-filen."
             }
         }
     }
