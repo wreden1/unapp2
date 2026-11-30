@@ -30,7 +30,6 @@ object AppProjectGenerator {
         check(root.mkdirs()) { "Kunde inte skapa projektmappen." }
         val packagePath = spec.packageName.replace('.', '/')
         val files = linkedMapOf(
-            ".github/workflows/build-apk.yml" to generatedApkWorkflow(),
             "settings.gradle.kts" to settingsFile(),
             "build.gradle.kts" to rootBuildFile(),
             "gradle.properties" to gradleProperties(),
@@ -464,68 +463,17 @@ private class SafeMathParser(private val source: String) {
 """.trimIndent() + "\n"
     }
 
-    private fun generatedApkWorkflow() = """
-name: Build generated Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out generated project
-        uses: actions/checkout@v4
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.13"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-app-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-""".trimIndent() + "\n"
-
     private fun readmeFile(spec: AppSpec) = """
 # ${spec.name}
 
 ${spec.description}
 
-## Build APK automatically (recommended)
-1. Create a GitHub repository for this project and upload all files, including the `.github/workflows/build-apk.yml` file.
-2. Open the repository Actions tab and run **Build generated Android APK**, or push a commit to the main branch.
-3. When the workflow succeeds, open its run and download the `generated-app-debug-apk` artifact. Extract the ZIP to get the installable APK.
-
-## Build locally
-Open this folder in Android Studio and build the app run configuration.
+## Projektinformation
 
 - Package: ${spec.packageName}
 - UI: Kotlin + Jetpack Compose
 - Minimum Android version: Android 8.0 (API 26)
-- This is a generated starter project. Review permissions and test features before publishing.
+
+Detta är ett genererat startprojekt. APK-filer ska byggas lokalt på enheten när UnApps lokala byggmotor är färdig. Ingen GitHub-anslutning eller molnbyggning ingår i projektet.
 """.trimIndent() + "\n"
 }
