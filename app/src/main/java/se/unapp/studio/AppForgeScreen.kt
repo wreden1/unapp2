@@ -85,6 +85,7 @@ fun AppForgeScreen(
     var projects by remember { mutableStateOf(loadForgeProjects(context)) }
     var previewProject by remember { mutableStateOf<ForgeProject?>(null) }
     var generatedProject by remember { mutableStateOf<GeneratedProjectResult?>(null) }
+    var buildReport by remember { mutableStateOf<LocalBuildEnvironmentReport?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
@@ -214,10 +215,36 @@ fun AppForgeScreen(
                                 fontSize = 12.sp
                             )
                             OutlinedButton(
-                                onClick = { status = "Den lokala APK-byggmotorn är ännu inte färdig." },
-                                enabled = false,
+                                onClick = {
+                                    buildReport = LocalBuildEnvironment.inspect(context)
+                                    status = if (buildReport?.allFilesPresent == true) {
+                                        "Alla förväntade verktygsfiler finns. Kompileringstest återstår."
+                                    } else {
+                                        "Byggmiljön saknar verktyg. Se kontrollistan nedan."
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Lokalt APK-bygge – under utveckling") }
+                            ) { Text("Kontrollera lokal byggmiljö") }
+                            buildReport?.let { report ->
+                                Text(
+                                    if (report.allFilesPresent) "VERKTYGSFILER HITTADES" else "BYGGMILJÖN ÄR INTE REDO",
+                                    color = ForgeAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                report.checks.forEach { check ->
+                                    Text(
+                                        (if (check.ready) "✓ " else "• ") + check.name + ": " + check.detail,
+                                        color = if (check.ready) Color(0xFF9AD9A5) else ForgeMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Text(
+                                    "Ledigt utrymme: ${report.availableStorageMb} MB. Kontrollen verifierar bara filer och enhetsstöd – den bygger eller verifierar ingen APK.",
+                                    color = ForgeMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                         }
                         Text("APPENS AI-SPECIFIKATION", color = ForgeAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -236,11 +263,6 @@ fun AppForgeScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Öppna förhandsvisning") }
-                        OutlinedButton(
-                            onClick = { status = "APK-byggaren är nästa steg. Projektet är sparat, men en separat installationsfil kan ännu inte skapas." },
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Bygg APK – kommer i nästa steg") }
                     }
                 }
 
