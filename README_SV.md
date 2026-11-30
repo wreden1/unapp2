@@ -40,3 +40,8 @@ AI-modellen laddas ner första gången och körs därefter lokalt på enheten. F
 Öppna GitHub-repositoryt och gå till **Actions**. Kör workflowen **Build UnApp APK**. När bygget lyckas laddar du ner artefakten **UnApp-debug-apk** och installerar APK-filen på Android.
 
 Detta bygger själva UnApp2-appen. Det bygger inte automatiskt APK-filer för alla appar som användaren beskriver i AppForge.
+
+
+## Offline-mål för appen
+
+UnApp ska användas utan GitHub-konto, token, uppladdning eller molnbyggning. Den lokala AI:n körs på telefonen när språkmodellen har laddats ned. Den lokala APK-byggmotorn är ännu inte färdig; därför är APK-exporten tillfälligt avstängd i appen. GitHub Actions används endast för att bygga och distribuera själva UnApp under utvecklingen, inte av slutanvändaren.
